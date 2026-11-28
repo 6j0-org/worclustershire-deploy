@@ -1,0 +1,66 @@
+# Registers QEMU user-mode emulation for arm64 on every node, so image builds
+# (the docker-buildx plugin, `platforms: linux/amd64,linux/arm64`) can run
+# arm64 build steps on this all-amd64 cluster. The plugin doesn't do this
+# itself (no binfmt handling in its source as of 6.1.2), and the
+# registration is kernel-wide, so doing it once per node here beats a
+# privileged setup step in every pipeline.
+#
+# How it works: tonistiigi/binfmt --install registers the interpreters with
+# the F (fix-binary) flag, which loads them into kernel memory at
+# registration time. They then work from any container, and stay registered
+# until the node reboots, with nothing left running. The init container does
+# that; the pause container just keeps the pod alive, so the DaemonSet runs
+# the init container again when a rebooted node (whose registrations are
+# gone) gets its pod back. Talos ships no binfmt config of its own, so
+# nothing else on the node competes for these entries.
+#
+# Privileged, which is why this namespace enforces the `privileged`
+# PodSecurity level (namespace.yaml).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: binfmt
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: binfmt
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: binfmt
+    spec:
+      initContainers:
+        - name: install
+          # qemu-v10.2.3, pinned by digest.
+          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          args:
+            - --install
+            - arm64
+          securityContext:
+            privileged: true
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 32Mi
+      containers:
+        - name: pause
+          image: registry.k8s.io/pause:3.10
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 65535
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 1m
+              memory: 8Mi
+            limits:
+              memory: 8Mi
+      tolerations:
+        # Every node, control plane included: a build step can land anywhere
+        # the scheduler puts it.
+        - operator: Exists

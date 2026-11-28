@@ -3,4 +3,14 @@ kind: Namespace
 metadata:
   annotations:
     kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    # Talos enforces PodSecurity `baseline` cluster-wide, which rejects
+    # privileged pods. Image builds need them: the docker-buildx plugin runs
+    # its own dockerd, and binfmt.yaml registers QEMU on the nodes. Woodpecker
+    # only runs a step privileged when it declares `privileged: true` and an
+    # admin has given its repo the Security trust (see values.yaml). Warn on
+    # anything short of `restricted`, so a new privileged workload in this
+    # namespace still shows up.
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted
   name: woodpecker

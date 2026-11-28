@@ -48,7 +48,13 @@ steps:
 
 Two caveats. The s3-cache plugin documents only `access_key_id`/`secret_access_key` settings; confirm it falls back to the AWS SDK credential chain (the web identity token IRSA injects) before relying on the role, or use a plugin that does, such as `meltwater/drone-cache`. And any pipeline in this namespace can name the ServiceAccount, so a pull request's pipeline can write to the default branch's key: keep Woodpecker's approval requirement on for pull requests from people who shouldn't be able to poison the cache.
 
-Privileged steps — image builds with the docker-buildx plugin, a Docker-in-Docker service — need two things this app ships without: the image listed in `WOODPECKER_PLUGINS_PRIVILEGED` on the server, and the repo marked trusted by an admin. Add both deliberately, per image, when the first build pipeline needs them. A BuildKit server in the cluster reached with the buildx remote driver is the alternative that keeps the step pods unprivileged.
+Image builds use the [docker-buildx plugin](https://woodpecker-ci.org/plugins/docker-buildx), which runs its own dockerd and so needs a privileged step pod. Three things make that work here:
+
+- `namespace.yaml` labels this namespace `pod-security.kubernetes.io/enforce: privileged`. Talos enforces `baseline` cluster-wide, which rejects privileged pods.
+- The build step declares `privileged: true`, and Woodpecker refuses that unless an admin has given the repo the **Security** trust (repo settings → Project → Trusted). `WOODPECKER_PLUGINS_PRIVILEGED` is deliberately unset: images listed there run privileged in every enabled repo, with no trust check.
+- `binfmt.yaml` is a DaemonSet that registers QEMU arm64 emulation on every node (the nodes are all amd64, and the plugin doesn't do it itself), so `platforms: linux/amd64,linux/arm64` works. The registration lasts until the node reboots, and the DaemonSet redoes it when the node comes back.
+
+The 6j0-org app repos (shopping-list, bored, game, glaze-journal, and id) each have a `.woodpecker/build.yaml` that publishes to `registry.gitlab.com/6j0-org/<app>` with the same tags their `.gitlab-ci.yml` did. Their registry login is two organization secrets, `registry_username` and `registry_password`, set from a `6j0-org` GitLab group deploy token with `read_registry` and `write_registry`, and limited to push and tag events so pull request pipelines can't read them.
 
 ## Database
 
