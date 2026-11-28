@@ -54,7 +54,7 @@ Image builds use the [docker-buildx plugin](https://woodpecker-ci.org/plugins/do
 - The build step declares `privileged: true`, and Woodpecker refuses that unless an admin has given the repo the **Security** trust (repo settings → Project → Trusted). `WOODPECKER_PLUGINS_PRIVILEGED` is deliberately unset: images listed there run privileged in every enabled repo, with no trust check.
 - `binfmt.yaml` is a DaemonSet that registers QEMU arm64 emulation on every node (the nodes are all amd64, and the plugin doesn't do it itself), so `platforms: linux/amd64,linux/arm64` works. The registration lasts until the node reboots, and the DaemonSet redoes it when the node comes back.
 
-The 6j0-org app repos (shopping-list, bored, game, glaze-journal, and id) each have a `.woodpecker/build.yaml` that publishes to `registry.gitlab.com/6j0-org/<app>` with the same tags their `.gitlab-ci.yml` did. Their registry login is two organization secrets, `registry_username` and `registry_password`, set from a `6j0-org` GitLab group deploy token with `read_registry` and `write_registry`, and limited to push and tag events so pull request pipelines can't read them.
+The 6j0-org app repos (shopping-list, bored, game, glaze-journal, and id) each have a `.woodpecker/build.yaml` that publishes to `registry.gitlab.com/6j0-org/<app>` with the same tags their `.gitlab-ci.yml` did. They log in to the registry with a `6j0-org` GitLab group deploy token (`read_registry` and `write_registry`): its username, `gitlab+deploy-token-17595476`, is inline in each pipeline, and the token is the `registry_password` organization secret, limited to push, tag, and manual events so pull request pipelines can't read it.
 
 ## Database
 
