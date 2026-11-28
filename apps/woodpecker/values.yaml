@@ -61,10 +61,13 @@ server:
   metrics:
     enabled: true
 
-  # The GitLab OAuth client secret, from helm_secrets.yaml: the chart
-  # creates the named Secret from server.secrets, and this envFroms it.
+  # The GitLab OAuth client secret and the gRPC JWT signing secret
+  # (WOODPECKER_GRPC_SECRET, persisted so a restart doesn't invalidate every
+  # agent's token), from helm_secrets.yaml: the chart creates one Secret per
+  # server.secrets entry, and this envFroms them.
   extraSecretNamesForEnvFrom:
     - woodpecker-gitlab-oauth
+    - woodpecker-grpc
 
   # No PVC: with Postgres holding the database and the logs, nothing under
   # /var/lib/woodpecker needs to survive a restart.
