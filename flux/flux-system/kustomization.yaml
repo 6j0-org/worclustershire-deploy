@@ -39,6 +39,8 @@ resources:
   - glaze-journal.yaml # Glaze Journal (glaze.6j0.org); encrypted journals in SQLite on a PVC. See apps/glaze-journal/values.yaml.
   - id.yaml # 6j0.org identity (id.6j0.org): shared passkey sign-in + per-app keys for 6j0.org apps. See apps/id/values.yaml.
   - hacky-renovate-cronjobs.yaml # Renovate for devopscoop, 6j0-org, and 3uzbcqje, one isolated step per account. See apps/hacky-renovate-cronjobs/README.md.
+  - cnpg-barman-plugin.yaml # Barman Cloud Plugin for CNPG WAL archiving and backups (woodpecker-db -> Wasabi).
+  - woodpecker.yaml # Woodpecker CI (woodpecker.6j0.org), GitLab forge. See apps/woodpecker/README.md.
 
   # - radicle.yaml
   # - wiki.yaml

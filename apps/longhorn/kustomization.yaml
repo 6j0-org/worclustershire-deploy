@@ -14,6 +14,7 @@ resources:
   - release.yaml
   - longhorn-crypto-global.sc.yaml
   - longhorn-crypto-global-dangerous.sc.yaml
+  - longhorn-ephemeral.sc.yaml
   - longhorn-crypto-rwx.sc.yaml
   - longhorn-static.sc.yaml
   - longhorn-httproute.yaml
