@@ -9,7 +9,7 @@ replicaCount: 2
 # dev-<sha>-<time> tag is published; image automation then takes over.
 image:
   repository: registry.gitlab.com/6j0-org/website
-  tag: "dev-69b3ffbd-1796178068" # {"$imagepolicy": "flux-system:website:tag"}
+  tag: "dev-e4db865a-1796179388" # {"$imagepolicy": "flux-system:website:tag"}
 # nginx-unprivileged runs as nginx (101) and writes only to /tmp (pid file and
 # temp directories).
 podSecurityContext:
