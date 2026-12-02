@@ -52,6 +52,15 @@ metadata:
 spec:
   image: registry.gitlab.com/6j0-org/shopping-list
   interval: 1m0s
+---
+apiVersion: image.toolkit.fluxcd.io/v1
+kind: ImageRepository
+metadata:
+  name: website
+  namespace: flux-system
+spec:
+  image: registry.gitlab.com/6j0-org/website
+  interval: 1m0s
 # ---
 # apiVersion: image.toolkit.fluxcd.io/v1
 # kind: ImageRepository
