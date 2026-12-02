@@ -9,9 +9,16 @@
 # ClusterIssuer now solves with (apps/cert-manager-custom-resources).
 #
 # SCOPE: *.6j0.org matches exactly one label. It covers grafana, longhorn,
-# prometheus and alertmanager .6j0.org. It does NOT cover the apex 6j0.org,
-# nor deeper names like *.s3.garage.6j0.org -- each of those needs its own
-# Certificate and its own acme-dns registration + CNAME.
+# prometheus and alertmanager .6j0.org. It does NOT cover deeper names like
+# *.s3.garage.6j0.org -- each of those needs its own Certificate and its own
+# acme-dns registration + CNAME.
+#
+# The apex 6j0.org is listed as a second name (for apps/website, on the
+# Gateway's `apex` listener). A wildcard is validated at its base domain, so
+# both names answer at _acme-challenge.6j0.org with the same "6j0.org"
+# acme-dns registration: no new CNAME. That makes two TXT values on one
+# credential at each renewal, which is exactly acme-dns's limit of 2, so don't
+# add a third name that validates through this registration.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -23,3 +30,4 @@ spec:
     name: letsencrypt
   dnsNames:
     - "*.6j0.org"
+    - "6j0.org"

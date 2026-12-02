@@ -1,0 +1,56 @@
+# dyff between <(yq . <(helm show values oci://registry.gitlab.com/devopscoop/charts/app --version 0.11.1)) <(yq eval '. * load("values.yaml")' <(helm show values oci://registry.gitlab.com/devopscoop/charts/app --version 0.11.1))
+# vim -O <(helm show values oci://registry.gitlab.com/devopscoop/charts/app --version 0.11.1) values.yaml
+
+# The 6j0.org home page: one static index.html served by unprivileged nginx.
+# No state, so a plain Deployment, and two replicas so a node drain doesn't
+# take the apex down.
+replicaCount: 2
+# Built from the Dockerfile in the website repo. "latest" only until the first
+# dev-<sha>-<time> tag is published; image automation then takes over.
+image:
+  repository: registry.gitlab.com/6j0-org/website
+  tag: "latest" # {"$imagepolicy": "flux-system:website:tag"}
+# nginx-unprivileged runs as nginx (101) and writes only to /tmp (pid file and
+# temp directories).
+podSecurityContext:
+  runAsUser: 101
+  runAsGroup: 101
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+    - ALL
+service:
+  port: 8080
+# The apex isn't covered by the *.6j0.org wildcard listener, so this route
+# binds to the public Gateway's `apex` listener (apps/eg-custom-resources/
+# gateway-public.yaml), which terminates TLS with the same certificate.
+httpRoute:
+  enabled: true
+  parentRefs:
+  - name: eg-public
+    namespace: envoy-gateway-system
+    sectionName: apex
+  hostnames:
+  - 6j0.org
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+volumes:
+- name: tmp
+  emptyDir: {}
+volumeMounts:
+- name: tmp
+  mountPath: /tmp
+resources:
+  requests:
+    cpu: 5m
+    memory: 16Mi
+  limits:
+    memory: 64Mi

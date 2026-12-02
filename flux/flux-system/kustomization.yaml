@@ -41,6 +41,7 @@ resources:
   - hacky-renovate-cronjobs.yaml # Renovate for devopscoop, 6j0-org, and 3uzbcqje, one isolated step per account. See apps/hacky-renovate-cronjobs/README.md.
   - cnpg-barman-plugin.yaml # Barman Cloud Plugin for CNPG WAL archiving and backups (woodpecker-db -> Wasabi).
   - woodpecker.yaml # Woodpecker CI (woodpecker.6j0.org), GitLab forge. See apps/woodpecker/README.md.
+  - website.yaml # 6j0.org apex: static index.html behind nginx, image built from the website repo. See apps/website/values.yaml.
 
   # - radicle.yaml
   # - wiki.yaml
