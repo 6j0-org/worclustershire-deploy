@@ -60,6 +60,10 @@ envConfigMap:
   ID_ORIGIN: "https://id.6j0.org"
   ID_APP: "glaze-journal"
   ID_JWKS_URL: "http://id.id.svc.cluster.local:4000/.well-known/jwks.json"
+  # Only these account guids (users.guid, not the 6j0 sub) may use the app;
+  # anyone else who signs in is shown their guid to ask for access with.
+  # Space- or comma-separated.
+  ALLOWED_GUIDS: "9a3da8b0-4aca-4598-8653-6a3815daf105"
 httpRoute:
   enabled: true
   parentRefs:
