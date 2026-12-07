@@ -39,6 +39,13 @@
   // Pins container images and GitHub Actions to digests, so a moved tag
   // can't change what runs.
   pinDigests: true,
+  // Counts Renovate's own renovate/* checks (the minimumReleaseAge wait) as
+  // passing, so an automerge PR in a repo with no CI of its own merges once
+  // the wait is over. Without this, Renovate treats a branch whose only
+  // passing checks are its own as pending and never merges it. The cost: a
+  // PR that no CI job checks merges unchecked, including, in this deploy
+  // repo, one that changes only .github/ (flux-diff's paths filter skips it).
+  internalChecksAsSuccess: true,
   packageRules: [
     {
       // Patch updates (x.y.Z) skip the dashboard: Renovate opens the PR on
@@ -56,6 +63,16 @@
       matchCurrentVersion: "!/^v?0\\./",
       dependencyDashboardApproval: false,
       automerge: true,
+    },
+    {
+      // Puts every minor and patch update in a repo into one PR, instead of
+      // one PR each. 0.x minor updates still wait on the dashboard and join
+      // the group only once approved. One update that fails CI holds up the
+      // whole PR until it's fixed or excluded. Digest pins and lock file
+      // maintenance keep their own PRs.
+      matchUpdateTypes: ["minor", "patch"],
+      groupName: "all non-major dependencies",
+      groupSlug: "all-minor-patch",
     },
   ],
 }
