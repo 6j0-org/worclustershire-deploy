@@ -21,7 +21,7 @@ replicaCount: 1
 # dev-<sha>-<time> tag is published; image automation then takes over.
 image:
   repository: registry.gitlab.com/6j0-org/bored
-  tag: "dev-50f3f1ee-1796435202" # {"$imagepolicy": "flux-system:bored:tag"}
+  tag: "dev-8873605b-1796920444" # {"$imagepolicy": "flux-system:bored:tag"}
 # The image runs as `node` (1000) and writes only to /data. fsGroup makes the
 # Longhorn PVC writable.
 podSecurityContext:
