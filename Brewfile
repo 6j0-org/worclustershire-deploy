@@ -37,8 +37,11 @@ brew "git"
 brew "helm"
 
 # jq - apps/falcon-platform/update.sh parses the Falcon pull script's
-# --list-tags JSON
+# --list-tags JSON, and runbooks/pvc-workloads.sh selects workloads with it
 brew "jq"
+
+# kubectl - psql-oauth.sh and runbooks/pvc-workloads.sh
+brew "kubernetes-cli"
 
 # kubectl-cnpg - the CloudNativePG kubectl plugin, used in
 # runbooks/connect-cnpg-database.md and runbooks/restore-cnpg-database.md
