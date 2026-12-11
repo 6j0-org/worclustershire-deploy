@@ -23,6 +23,11 @@ persistence:
   # It makes me nervous to automatically delete data...
   reclaimPolicy: Retain
 defaultSettings:
+  # Upgrade volume engines to the new default engine image automatically after
+  # each Longhorn upgrade, one volume per node at a time. Left at the chart
+  # default (0), volumes stay on their old engine, and every node keeps an extra
+  # instance manager and engine-image DaemonSet for each stale version.
+  concurrentAutomaticEngineUpgradePerNodeLimit: 1
   # https://longhorn.io/docs/1.10.1/best-practices/#replica-auto-balance
   replicaAutoBalance: least-effort
   # https://longhorn.io/docs/1.10.1/best-practices/#allow-volumes-creation-with-degraded-availability
@@ -43,7 +48,7 @@ defaultSettings:
 defaultBackupStore:
   # https://longhorn.io/docs/1.10.1/snapshots-and-backups/backup-and-restore/set-backup-target/#enable-virtual-hosted-style-access-for-s3-compatible-backupstore
   backupTarget: "s3://worclustershire-backup@us-west-1/"
-  backupTargetCredentialSecret: wasabisys.com
+  backupTargetCredentialSecret: wasabisys.com  # pragma: allowlist secret (a Secret name, not a secret)
 
 # Ingress disabled - using Envoy Gateway HTTPRoute (see longhorn-httproute.yaml).
 # Basic auth via EG SecurityPolicy (see longhorn-auth-policy.yaml).
