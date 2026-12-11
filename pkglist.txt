@@ -47,8 +47,11 @@ go-yq
 helm
 
 # jq — apps/falcon-platform/update.sh parses the Falcon pull script's
-# --list-tags JSON
+# --list-tags JSON, and runbooks/pvc-workloads.sh selects workloads with it
 jq
+
+# kubectl — psql-oauth.sh and runbooks/pvc-workloads.sh
+kubectl
 
 # kubectl-cnpg — AUR; the CloudNativePG kubectl plugin, used in
 # runbooks/connect-cnpg-database.md and runbooks/restore-cnpg-database.md
