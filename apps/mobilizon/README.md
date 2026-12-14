@@ -11,7 +11,7 @@ from `values.yaml` is all the routing needed.
 
 ## How it is wired
 
-- The in-house `devopscoop/app` chart (same as gathio), as a StatefulSet with a
+- The in-house `devopscoop/app` chart, as a StatefulSet with a
   1Gi `uploads` volumeClaimTemplate at `/var/lib/mobilizon/uploads`.
 - Image digest-pinned to 5.2.4 (multi-arch index: `linux/amd64` +
   `linux/arm64`). When bumping, re-derive the digest from the tag:

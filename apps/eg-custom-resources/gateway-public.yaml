@@ -19,13 +19,14 @@ kind: Gateway
 metadata:
   # NOTE: no cert-manager.io/cluster-issuer annotation. It used to drive
   # cert-manager's gateway-shim, which creates one Certificate per HTTPS
-  # listener named after its certificateRefs Secret -- eleven of them here.
+  # listener named after its certificateRefs Secret -- one per old listener.
   # This Gateway now uses the single explicit wildcard Certificate in
   # certificate-wildcard.yaml, and with the annotation still present the shim
   # and that Certificate would both try to manage wildcard-6j0-org-tls.
   #
-  # Removing it also garbage-collects the eleven old per-hostname Certificates,
-  # which were owned by this Gateway. Their *-tls Secrets linger but are unused.
+  # Removing it also garbage-collected the old per-hostname Certificates,
+  # which were owned by this Gateway; their *-tls Secrets have since been
+  # deleted too.
   name: eg-public
 spec:
   gatewayClassName: eg
@@ -66,18 +67,18 @@ spec:
           from: All
 
 
-    # ONE wildcard HTTPS listener, replacing the eleven per-hostname listeners
-    # that used to be here: immich, radicale, copyparty, seafile, nextcloud,
-    # timetracker, peertube, hatsmith, radicle, wiki, gathio. All eleven were
+    # ONE wildcard HTTPS listener, replacing the per-hostname listeners that
+    # used to be here (immich, radicale, copyparty, seafile, nextcloud,
+    # timetracker, peertube, hatsmith, radicle, and wiki). They were all
     # byte-identical apart from hostname and cert name, and every one is a
     # single label, so *.6j0.org covers the lot. Adding a public app is now
     # just an HTTPRoute.
     #
     # The point is not brevity. Under DNS-01 each of those hostnames would have
     # needed its own acme-dns registration and its own _acme-challenge CNAME at
-    # renewal, because acme-dns keys accounts by validated domain -- eleven
-    # registrations to create and keep straight. A wildcard is validated at its
-    # base domain, so this needs exactly one, keyed "6j0.org".
+    # renewal, because acme-dns keys accounts by validated domain -- one
+    # registration per app to create and keep straight. A wildcard is
+    # validated at its base domain, so this needs exactly one, keyed "6j0.org".
     #
     # *.6j0.org matches exactly one label: not the apex (see below), and not
     # deeper names like s3.garage.6j0.org.

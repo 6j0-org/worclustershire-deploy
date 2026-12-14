@@ -8,7 +8,8 @@ address, and wildcards are DNS-01 only.
 
 **Status: working since 2026-09-27.** `*.6j0.org` issues through this server, and
 `longhorn`, `grafana`, `prometheus` and `alertmanager` all serve TLS on
-`eg-private`. See "Remaining work" for the part that is not finished.
+`eg-private`. Every single-label host on `eg-public` serves the same wildcard
+too (see "Remaining work").
 
 ## Why it is in-cluster
 
@@ -141,17 +142,18 @@ through one credential will clobber each other's challenges.
 
 ## Remaining work
 
-`eg-public` still carries eleven per-hostname Certificates (wiki, immich,
-nextcloud, peertube, timetracker, radicle, radicale, copyparty, seafile,
-hatsmith, gathio). All eleven are single-label and so are already covered by
-`*.6j0.org`. Until their listeners are repointed at `wildcard-6j0-org-tls`, each
-one needs its own registration and CNAME at its next renewal.
+None. `eg-public`'s per-hostname listeners and their Certificates have been
+replaced by one `*.6j0.org` listener on `wildcard-6j0-org-tls`, plus an `apex`
+listener sharing the same Secret (`apps/eg-custom-resources/gateway-public.yaml`).
+The old per-hostname Certificates and their `*-tls` Secrets are gone from the
+cluster, so `wildcard-6j0-org` is the only Certificate that validates through
+acme-dns, on the single `6j0.org` registration.
 
-Repointing them retires eleven Certificates and leaves exactly one registration
-to maintain, forever.
-
-**This has a clock on it.** `gathio-6j0-org-tls` expires 2026-10-17, and
-cert-manager begins attempting renewal around 2026-10-02.
+The one known exception is garage, if it is ever brought back: its listeners
+(`s3.garage.6j0.org`, `*.s3.garage.6j0.org`, and `*.web.garage.6j0.org`) sit
+too deep for the wildcard and are commented out in `gateway-public.yaml`. Each
+would need its own Certificate and registration; see "Adding a certificate
+later".
 
 ## Known fragility
 

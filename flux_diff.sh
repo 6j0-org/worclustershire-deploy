@@ -43,9 +43,12 @@
 # credentials (falcon-platform's image analyzer) fails to template at all. The
 # copies rendered here therefore rewrite every SOPS-encrypted *secrets.yaml:
 # the sops block goes, every ENC[...] value becomes a placeholder of the same
-# type (a string, 0, or false), and comments go. The chart renders with
-# placeholder credentials, and neither plaintext nor ciphertext appears in the
-# diff.
+# type (a string, 0, or false), and comments go. That includes comments sops
+# stored as list items: a comment between sequence entries is encrypted as an
+# `- ENC[...,type:comment]` item, which would otherwise turn into a string
+# entry in the list and break charts that range over it (woodpecker's
+# server.secrets). The chart renders with placeholder credentials, and neither
+# plaintext nor ciphertext appears in the diff.
 #
 # Values files reach their HelmReleases as kustomize-generated ConfigMaps and
 # Secrets with a content-hash suffix in the name, so a one-line values change
@@ -166,6 +169,7 @@ EOF
   while IFS= read -r f; do
     yq -i '
       del(.sops)
+      | del(.. | select(tag == "!!str" and test("^ENC\\[.*,type:comment\\]$")))
       | (.. | select(tag == "!!str" and test("^ENC\\[.*,type:int\\]$")))   = 0
       | (.. | select(tag == "!!str" and test("^ENC\\[.*,type:float\\]$"))) = 0.0
       | (.. | select(tag == "!!str" and test("^ENC\\[.*,type:bool\\]$")))  = false
