@@ -65,7 +65,7 @@ httpRoute:
     - path:
         type: PathPrefix
         value: /
-# Like gathio: the PVC volume comes from the volumeClaimTemplate, so "data" is
+# The PVC volume comes from the volumeClaimTemplate, so "data" is
 # mounted here but not listed under volumes:. /tmp is the only other writable
 # path the read-only root filesystem needs.
 volumes:
