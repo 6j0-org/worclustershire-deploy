@@ -14,6 +14,9 @@ resources:
   - grafana-httproute.yaml
   - vmui-httproute.yaml
   - alertmanager-httproute.yaml
+  # The ntfy token Alertmanager publishes alerts with, mounted into its pod
+  # via alertmanager.spec.secrets in values.yaml. See the file's header.
+  - alertmanager-ntfy.secrets.yaml
   # Hand-built, sidecar-provisioned dashboards: no upstream publishes them,
   # so they can't be pulled at pod start by the download-dashboards init
   # container like the grafana.dashboards entries in values.yaml (which is

@@ -96,6 +96,13 @@ alertmanager:
     configReloaderExtraArgs:
       enableTCP6: "true"
 
+    # The ntfy token (alertmanager-ntfy.secrets.yaml), mounted by the operator
+    # at /etc/vm/secrets/alertmanager-ntfy/token. The ntfy webhook in
+    # helm_secrets.yaml's default receiver reads it from there as a
+    # credentials_file, so the token stays out of the Alertmanager config.
+    secrets:
+      - alertmanager-ntfy
+
     # Initial guesses (resize with krr after 14d of usage); memory req=limit,
     # no CPU limit.
     resources:
@@ -137,12 +144,16 @@ alertmanager:
 # embeds an integration key (see apps/goalert/README.md), and Flux merges
 # valuesFrom like `helm -f`: maps deep-merge but lists are replaced wholesale,
 # so each list must live entirely in one file. Current routing: Watchdog and
-# InfoInhibitor are blackholed; every other alert goes to BOTH GoAlert
-# (paging) and Slack via
-# a single combined receiver (named "default") carrying both integrations --
-# one receiver, not one route per system, because the Alertmanager UI lists
-# each alert group once per receiver, so split receivers showed every alert
-# twice.
+# InfoInhibitor are blackholed; every other alert goes to a single combined
+# receiver (named "default"). On this cluster it carries one integration, a
+# webhook to ntfy's alerts topic (apps/ntfy/README.md, "Alerts from
+# Alertmanager"); its token is alertmanager-ntfy.secrets.yaml, mounted via
+# alertmanager.spec.secrets above. GoAlert and Slack, if added, go on the same
+# receiver -- one receiver, not one route per system, because the
+# Alertmanager UI lists each alert group once per receiver, so split
+# receivers showed every alert twice. The slack block below is enabled for
+# its grouping and inhibit rules, which apply to every integration; nothing
+# in it is Slack-specific.
 # The receiver below is the mandatory root default and only fires if no
 # sub-route matches -- unreachable today, since helm_secrets.yaml's last
 # sub-route matches everything.
@@ -181,31 +192,31 @@ alertmanager:
 # secret (same reasoning as group_by above); it's a sibling of the
 # route.routes list, so the each-list-in-one-file rule is satisfied.
 # >>> slack: deploy.sh uncomments this block when slack_alerts=true (variables.sh)
-#   config:
-#     route:
-#       group_by: ["alertname", "namespace"]
-#       receiver: default
-#     inhibit_rules:
-#       - source_matchers:
-#           - severity = critical
-#         target_matchers:
-#           - severity =~ warning|info
-#         equal:
-#           - namespace
-#           - alertname
-#       - source_matchers:
-#           - severity = warning
-#         target_matchers:
-#           - severity = info
-#         equal:
-#           - namespace
-#           - alertname
-#       - source_matchers:
-#           - alertname = InfoInhibitor
-#         target_matchers:
-#           - severity = info
-#         equal:
-#           - namespace
+  config:
+    route:
+      group_by: ["alertname", "namespace"]
+      receiver: default
+    inhibit_rules:
+      - source_matchers:
+          - severity = critical
+        target_matchers:
+          - severity =~ warning|info
+        equal:
+          - namespace
+          - alertname
+      - source_matchers:
+          - severity = warning
+        target_matchers:
+          - severity = info
+        equal:
+          - namespace
+          - alertname
+      - source_matchers:
+          - alertname = InfoInhibitor
+        target_matchers:
+          - severity = info
+        equal:
+          - namespace
 # <<< slack
 
 # Grafana sits behind a repo-managed HTTPRoute (grafana-httproute.yaml), not
@@ -699,6 +710,39 @@ kubelet:
           targetLabel: metrics_path
         - targetLabel: job
           replacement: kubelet
+
+# Drop the API server's histogram buckets that nothing reads. Buckets were 84%
+# of each API server's ~92k series and about 38% of everything this cluster
+# ingested -- the biggest single load on vmsingle's disk. A bucket series
+# exists per le x verb x resource x scope, and only two histograms feed
+# anything here: apiserver_request_sli_duration_seconds (the
+# kube-apiserver availability, burnrate, and histogram recording rules, which
+# the API server dashboard and the error-budget alerts read) and
+# apiserver_client_certificate_expiration_seconds
+# (KubeClientCertificateExpiration). Every other *_bucket goes, including
+# request duration, etcd request duration, request and response sizes,
+# admission webhook latency, and API priority-and-fairness wait times. Their
+# _sum and _count series stay, so averages per verb and resource still work;
+# what's lost is ad-hoc percentiles of them while debugging. If you need one
+# back, add it to the second regex. The etcd dashboard and alerts are
+# unaffected: they read etcd's own scrape (kubeEtcd), not the API server's.
+# The endpoint is the chart's default (0.97.1) plus metricRelabelConfigs:
+# endpoints is a list, so it must be restated whole.
+kubeApiServer:
+  vmScrape:
+    spec:
+      endpoints:
+        - bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+          port: https
+          scheme: https
+          tlsConfig:
+            caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+            serverName: kubernetes
+          metricRelabelConfigs:
+            - action: drop
+              if: >-
+                {__name__=~".+_bucket",
+                __name__!~"apiserver_request_sli_duration_seconds_bucket|apiserver_client_certificate_expiration_seconds_bucket"}
 
 # On EKS the scheduler, controller-manager, and etcd run inside the AWS-managed
 # control plane and expose no metrics endpoints, so none of these targets can

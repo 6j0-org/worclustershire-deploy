@@ -17,9 +17,12 @@
 | --- | --- | --- |
 | `admin` | admin role: reads and writes every topic | Web app and phone apps. |
 | `bored` | `write-only` on `bored_*` | [Bored](../bored/values.yaml), through its access token (label `bored`). It has no usable password: it was random and never recorded. |
+| `alertmanager` | `write-only` on `alerts` | Alertmanager, through its access token (label `alertmanager`). Token-only, like `bored`; see "Alerts from Alertmanager" below. |
 | `everyone` (anonymous) | `read-only` on `bored_*` | The people subscribed to their Bored topics; see "Bored" below. |
 
-The admin password was generated when the app was added; keep it in the password manager. It isn't in the repo in plaintext. The `bored` token also lives in `apps/bored/helm_secrets.yaml`, so it can be recovered with sops.
+Each publishing app gets its own ntfy user, because permissions and rate limits belong to users: a shared token would let either app publish to the other's topics, put both in one rate-limit bucket, and force rotating both at once.
+
+The admin password was generated when the app was added; keep it in the password manager. It isn't in the repo in plaintext. The `bored` token also lives in `apps/bored/helm_secrets.yaml`, and the `alertmanager` token in `apps/victoria-metrics/alertmanager-ntfy.secrets.yaml`, so both can be recovered with sops.
 
 On every start, ntfy reconciles these lists into `auth.db`. It adds new entries, updates changed password hashes and roles, re-creates the access entries, and deletes provisioned users and tokens that are no longer listed. Users created by hand with `ntfy user add` aren't provisioned, so they're left alone. `release.yaml` carries a pod annotation that kustomize rewrites to the hash of `helm_secrets.yaml`, so committing a change to that file rolls the pod and applies it.
 
@@ -49,7 +52,7 @@ A new token, for `NTFY_AUTH_TOKENS`:
 echo "tk_$(openssl rand -hex 15 | cut -c1-29)"
 ```
 
-Commit and push. When Flux reconciles, the pod restarts with the new lists. When you rotate the `bored` token, change `apps/bored/helm_secrets.yaml` in the same commit; bored restarts on its own when its Secret changes.
+Commit and push. When Flux reconciles, the pod restarts with the new lists. When you rotate a token, change its other copy in the same commit: `apps/bored/helm_secrets.yaml` for `bored` (bored restarts on its own when its Secret changes), or `apps/victoria-metrics/alertmanager-ntfy.secrets.yaml` for `alertmanager` (Alertmanager reads the token file on every send, so it needs no restart).
 
 ## Using it
 
@@ -71,7 +74,29 @@ Bored (`apps/bored`) offers ntfy to people whose phones can't get browser notifi
 
 Each person gets a random topic, `bored_` plus 32 characters, and subscribes to it in the ntfy app without an ntfy account. That's why `everyone` can read `bored_*`: as on ntfy.sh, the random topic name is the secret, and the notifications only carry generic text such as "New posts in Discover". Bored publishes through the public URL, because the topic link it shows people is built from the same origin.
 
-ntfy's rate limits can turn away part of bored's hourly round; see the next section.
+ntfy's rate limits can turn away part of bored's hourly round; see "Rate limits".
+
+## Alerts from Alertmanager
+
+Alertmanager (`apps/victoria-metrics`) sends every alert to the `alerts` topic. Only `admin` can read it, so subscribe to it on your phone as admin. The webhook is the ntfy entry in the `default` receiver in `apps/victoria-metrics/helm_secrets.yaml` (edit with sops; it lives there because Alertmanager's receivers list must stay in one file, see that app's README):
+
+```yaml
+webhook_configs:
+  - url: http://ntfy.ntfy.svc.cluster.local/alerts?template=alertmanager
+    send_resolved: true
+    max_alerts: 4
+    http_config:
+      authorization:
+        type: Bearer
+        credentials_file: /etc/vm/secrets/alertmanager-ntfy/token
+```
+
+- It posts to ntfy's Service rather than the public URL, so alerts still arrive when the gateway is what's broken.
+- The token is in a file, so it never appears in the Alertmanager config: the operator mounts `alertmanager-ntfy.secrets.yaml` there through `alertmanager.spec.secrets` in that app's `values.yaml`.
+- `?template=alertmanager` is ntfy's built-in Alertmanager template. It titles each notification with an emoji and the alert name, and lists every alert in the group with its status, instance, severity, times, summary, description, and source link. Every alert arrives at default priority.
+- ntfy rejects a rendered message over 4096 bytes, and Alertmanager would drop that notification. The built-in lists every alert in full, so `max_alerts` caps how many go in one payload. The live alerts render to about 470 to 790 bytes each, so `max_alerts: 4` leaves room for longer descriptions.
+- Alertmanager groups alerts by alertname and namespace, so each distinct problem is one notification. The `alertmanager` user has its own rate limit (see "Rate limits"), so only a burst of more than about 60 distinct problems at once would be throttled.
+- ntfy runs in this cluster, so if the cluster, ntfy, or Alertmanager is down, nothing arrives and nothing says so. Catching that needs a watcher outside the cluster, such as a dead man's switch fed by the Watchdog alert, which is blackholed today.
 
 ## Rate limits
 
