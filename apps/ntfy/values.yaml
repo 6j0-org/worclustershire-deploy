@@ -1,0 +1,82 @@
+# dyff between <(yq . <(helm show values oci://ghcr.io/helmforgedev/helm/ntfy --version 2.0.1)) <(yq eval '. * load("values.yaml")' <(helm show values oci://ghcr.io/helmforgedev/helm/ntfy --version 2.0.1))
+# vim -O <(helm show values oci://ghcr.io/helmforgedev/helm/ntfy --version 2.0.1) values.yaml
+
+# ntfy (ntfy.6j0.org): HTTP pub-sub push notifications to phones, desktops,
+# and the web app; anything that can make an HTTP request can publish.
+#
+# HelmForge's community chart: ntfy publishes no official chart, and its
+# install docs link this one as "not maintained by the ntfy developers". The
+# chart runs exactly one replica with a Recreate strategy, because the message
+# cache and the user database are SQLite files on one RWO PVC
+# (/var/cache/ntfy, chart default 2Gi on the default StorageClass). Its
+# Gateway API route can't set timeouts, so the route is httproute.yaml
+# instead; see that file.
+
+# The chart always names its objects <release>-<chart> ("ntfy-ntfy"), unlike
+# the usual helper that collapses the two when they match. httproute.yaml's
+# backendRef and the alert text in vm.yaml use the plain name: the
+# Deployment, Service, and ConfigMap are "ntfy", the PVC "ntfy-data". Pod
+# labels (vm.yaml's selector) don't depend on it.
+fullnameOverride: "ntfy"
+
+# Ahead of the chart's appVersion (v2.38.3): v2.38.4 is a security release
+# (web push and e-mail fixes, both off here, plus Go and web app dependency
+# updates). Drop this once the chart's appVersion reaches it, and bump the
+# dashboard URL in apps/victoria-metrics/values.yaml along with the tag.
+image:
+  tag: "v2.38.4"
+
+ntfy:
+  baseUrl: "https://ntfy.6j0.org"
+  # Nobody can read or write a topic without credentials, except for one
+  # anonymous grant: everyone may read bored_* topics, for Bored's
+  # subscribers. Users, ACLs, and tokens are declared in helm_secrets.yaml
+  # (see extraEnv below, and README.md for adding users or rotating a token).
+  authDefaultAccess: "deny-all"
+  # Rate limiting is per visitor IP. Envoy appends the peer address it saw to
+  # X-Forwarded-For and ntfy takes the right-most entry, so this is the real
+  # client (the eg-public Service is externalTrafficPolicy: Local) and a
+  # client-supplied X-Forwarded-For can't spoof it. Without behind-proxy,
+  # every visitor would share one rate limit as Envoy's pod IP.
+  behindProxy: true
+  # Prometheus metrics on a listener of their own, so /metrics isn't reachable
+  # through the public route. The chart declares it as the container's
+  # "metrics" port, which vm.yaml scrapes.
+  enableMetrics: true
+  metricsListenHttp: ":9090"
+  # enable-login shows the web app's login page; require-login sends visitors
+  # there first instead of to an app that can't read anything. Sign-up stays
+  # off (the default): accounts come only from helm_secrets.yaml.
+  extraConfig: |
+    enable-login: true
+    require-login: true
+  # ntfy's declarative auth-users, auth-access, and auth-tokens, from the
+  # ntfy-auth Secret that helm_secrets.yaml renders through the chart's
+  # extraManifests. ntfy reconciles them into its user database at every
+  # start: it adds them, updates changed hashes and roles, re-creates the
+  # grants, and deletes provisioned users and tokens no longer listed.
+  # release.yaml rolls the pod whenever helm_secrets.yaml changes, so an edit
+  # takes effect on the next reconcile.
+  extraEnv:
+    - name: NTFY_AUTH_USERS
+      valueFrom:
+        secretKeyRef:
+          name: ntfy-auth
+          key: NTFY_AUTH_USERS
+    - name: NTFY_AUTH_ACCESS
+      valueFrom:
+        secretKeyRef:
+          name: ntfy-auth
+          key: NTFY_AUTH_ACCESS
+    - name: NTFY_AUTH_TOKENS
+      valueFrom:
+        secretKeyRef:
+          name: ntfy-auth
+          key: NTFY_AUTH_TOKENS
+
+# The chart's requests (50m CPU, 64Mi) and 256Mi memory limit stand; only its
+# 500m CPU limit goes, as on this repo's other apps, so a reconnect storm
+# after a gateway restart isn't throttled.
+resources:
+  limits:
+    cpu: null

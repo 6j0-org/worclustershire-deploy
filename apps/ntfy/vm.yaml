@@ -1,0 +1,136 @@
+# Scrape ntfy's own metrics (published/failed messages, publish latency,
+# subscribers, topics, visitors, users, HTTP requests by status and ntfy
+# error code, plus the Go process collectors) from the :9090 listener that
+# values.yaml's ntfy.metricsListenHttp turns on. A pod scrape by port NAME:
+# the chart declares that listener as the container's "metrics" port. Don't
+# switch to `portNumber: 9090` without the declared port: pod discovery
+# emits a target only per DECLARED containerPort, so a number with no
+# matching declaration gives an empty scrape pool (ScrapePoolHasNoTargets).
+# Plain HTTP /metrics, no auth: the listener is separate from the public one
+# and reachable only inside the cluster.
+#
+# The dashboard downloads from ntfy's repo via grafana.dashboards in
+# apps/victoria-metrics/values.yaml (ntfy marker block). Its $job variable
+# picks up this scrape's job label from the series, so it needs no edits.
+#
+# Ships with the app (listed in this app's kustomization.yaml), so it
+# applies exactly when ntfy does.
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMPodScrape
+metadata:
+  name: ntfy
+spec:
+  namespaceSelector:
+    matchNames:
+      - ntfy
+  selector:
+    matchLabels:
+      # The chart's pod selector labels (ntfy.appSelectorLabels).
+      app.kubernetes.io/name: ntfy
+      app.kubernetes.io/instance: ntfy
+      app.kubernetes.io/component: server
+  podMetricsEndpoints:
+    - port: metrics
+---
+# Alerting rules for ntfy, evaluated by this stack's vmalert over the series
+# above. No upstream rule set exists (ntfy ships only a dashboard), so this is
+# our own, on the metric names in ntfy v2.38.4's metrics/metrics.go.
+#
+# Deliberately short, because the stack's generic rules already cover the
+# ways a single-replica app fails: TargetDown (scrape failing),
+# KubePodCrashLooping, KubePodNotReady, and KubeDeploymentReplicasMismatch
+# (ntfy down or unready), and KubePersistentVolumeFillingUp (its SQLite PVC).
+# What only ntfy's metrics can tell is that it is up but failing requests
+# itself (NtfyInternalErrors), and that its per-visitor rate limits are
+# turning requests away (NtfyRateLimited).
+#
+# Deliberately NOT alerted on:
+# - ntfy_messages_published_failure: it counts every error from the publish
+#   path, including client-side rejections: per-visitor rate limits (429),
+#   UnifiedPush topics with no subscriber (410/507), and the 503 every
+#   client gets while the pod drains during a rollout.
+# - 5xx other than 500: 503 is that rollout drain (clients reconnect), and
+#   507 is the UnifiedPush rejection above. 500 is ntfy's internal-error code
+#   (errHTTPInternalError and friends in server/errors.go).
+apiVersion: operator.victoriametrics.com/v1beta1
+kind: VMRule
+metadata:
+  name: ntfy
+spec:
+  groups:
+    - name: ntfy
+      rules:
+        # An absolute threshold, not a ratio: at this cluster's traffic a few
+        # requests a minute is normal, so a 5% ratio would flap on a single
+        # error, and every authenticated stream and anonymous probe of the
+        # deny-all server would dilute the denominator anyway.
+        - alert: NtfyInternalErrors
+          annotations:
+            summary: ntfy is answering requests with 500 Internal Server Error.
+            description: >-
+              ntfy returned {{ printf "%.0f" $value }} HTTP 500 responses in
+              the last 10m, so publishes or subscriptions are failing on the
+              server side. The usual cause is its SQLite message cache or
+              user database on the PVC at /var/cache/ntfy (a full or
+              read-only volume). Check `kubectl -n ntfy logs deploy/ntfy`
+              and the volume's state in Longhorn.
+          expr: |-
+            sum(increase(ntfy_http_requests_total{http_code="500"}[10m])) > 5
+          for: 5m
+          labels:
+            severity: warning
+        # Any request rejected by one of ntfy's per-visitor limits (HTTP 429),
+        # one alert per limit (ntfy_code). The limiter keys on the user for
+        # token or password requests and on the IP otherwise, but the metric
+        # carries neither, so this can't tell bored from an anonymous client:
+        # the description says how to check.
+        #
+        # Failed logins (42909) are left out: that limiter firing is it doing
+        # its job against password and token guessing. Every other code stays
+        # in, including those of features that are off today (e-mail,
+        # attachments, calls, and reservations), so turning one on needs no
+        # edit here.
+        #
+        # increase_pure, not increase: a 429 series doesn't exist until the
+        # pod's first 429 with that code, and bored's round publishes
+        # concurrently, so the series can already be at 40 by its first
+        # scrape. VictoriaMetrics' increase() treats a new series' first
+        # sample as a pre-existing total when it is large next to the
+        # following delta, which drops exactly that first burst;
+        # increase_pure counts a new series from 0.
+        #
+        # The 2h window outlasts bored's hourly round, so a round that hits a
+        # limit every hour keeps one alert firing instead of paging hourly;
+        # it resolves 2h after the last 429. No `for:`: the first rejection
+        # is the news.
+        - alert: NtfyRateLimited
+          annotations:
+            summary: >-
+              ntfy is turning requests away at its
+              {{ if eq $labels.ntfy_code "42901" }}request
+              {{- else if eq $labels.ntfy_code "42903" }}subscription
+              {{- else if eq $labels.ntfy_code "42904" }}server-wide topic
+              {{- else if eq $labels.ntfy_code "42908" }}daily message
+              {{- else if eq $labels.ntfy_code "42911" }}topic-creation
+              {{- else }}code {{ $labels.ntfy_code }}{{ end }} limit.
+            description: >-
+              ntfy answered {{ printf "%.0f" $value }} requests in the last 2h
+              with HTTP 429, ntfy error {{ $labels.ntfy_code }}
+              (42901: request burst, 60 then one per 5s; 42903: 30 open
+              subscriptions; 42904: 15000 topics server-wide; 42911: topic
+              creation, 100 then one per minute; others: see ntfy's
+              server/errors.go). The limits apply per visitor: per user for
+              token or password requests, per IP for anonymous ones. To see
+              whether bored was the one limited, run
+              `kubectl -n bored logs sts/bored --since=2h | grep
+              'ntfy.6j0.org failed with HTTP 429'`. No match means another
+              visitor, such as an anonymous subscriber or someone probing
+              the server. ntfy itself logs 429s only at debug level.
+              Raising a limit is a values change; see apps/ntfy/README.md,
+              "Rate limits".
+          expr: |-
+            sum by (ntfy_code) (
+              increase_pure(ntfy_http_requests_total{http_code="429", ntfy_code!="42909"}[2h])
+            ) > 0
+          labels:
+            severity: warning

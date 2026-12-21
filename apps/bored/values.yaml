@@ -52,6 +52,10 @@ service:
 #
 # TZ: the server's clock, for when "New posts in Discover" notifications go
 # out (DISCOVER_NEWS_HOURS, default 10:00 and 16:00).
+#
+# NTFY_SERVERS is in helm_secrets.yaml (envSecret), because it carries the
+# access token for this cluster's ntfy (apps/ntfy): https://ntfy.6j0.org,
+# preselected, plus https://ntfy.sh for the topics people already have there.
 envConfigMap:
   TZ: "America/Los_Angeles"
   ORIGIN: "https://bored.6j0.org"
