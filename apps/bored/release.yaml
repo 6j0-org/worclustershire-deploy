@@ -8,6 +8,8 @@ spec:
   valuesFrom:
     - kind: ConfigMap
       name: bored-values
+    - kind: Secret
+      name: bored-secrets
   chartRef:
     kind: OCIRepository
     name: devopscoop-app

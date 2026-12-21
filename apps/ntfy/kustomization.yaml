@@ -1,0 +1,31 @@
+# https://fluxcd.io/flux/guides/helmreleases/#refer-to-values-in-configmaps-generated-with-kustomize
+# https://fluxcd.io/flux/guides/helmreleases/#refer-to-values-in-secret-generated-with-kustomize-and-sops
+
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Setting namespace here will ensure that all objects managed by this Kustomization will explicitly be deployed to this namespace. You don't need to put specify `namespace:` anywhere else if you do this.
+namespace: ntfy
+
+resources:
+  - namespace.yaml
+  - ocirepo.yaml
+  - release.yaml
+  # Not the chart's route: it can't disable Envoy's 15s timeout, which would
+  # cut off every subscriber stream. See the file's header.
+  - httproute.yaml
+  # The scrape and alert rules; they ship with the app, so no marker.
+  - vm.yaml
+configMapGenerator:
+  - name: ntfy-values
+    files:
+      - values.yaml=values.yaml
+# helm_secrets.yaml holds ntfy's users, ACLs, and tokens (rendered as the
+# ntfy-auth Secret through the chart's extraManifests). The generated name's
+# content hash is what rolls the pod when they change: see release.yaml.
+secretGenerator:
+  - name: ntfy-secrets
+    files:
+      - values.yaml=helm_secrets.yaml
+configurations:
+  - kustomizeconfig.yaml

@@ -14,5 +14,10 @@ configMapGenerator:
   - name: bored-values
     files:
       - values.yaml=values.yaml
+# NTFY_SERVERS, which carries the ntfy.6j0.org access token (envSecret).
+secretGenerator:
+  - name: bored-secrets
+    files:
+      - values.yaml=helm_secrets.yaml
 configurations:
   - kustomizeconfig.yaml

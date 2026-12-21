@@ -1,0 +1,28 @@
+# https://fluxcd.io/flux/components/helm/helmreleases/
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ntfy
+spec:
+  interval: 10m
+  valuesFrom:
+    - kind: ConfigMap
+      name: ntfy-values
+    - kind: Secret
+      name: ntfy-secrets
+  # Restart ntfy whenever helm_secrets.yaml changes. ntfy reads its users,
+  # ACLs, and tokens (the ntfy-auth Secret rendered from helm_secrets.yaml)
+  # only at startup, and the chart's own checksum annotation doesn't cover
+  # extraManifests, so a changed Secret alone would leave the old credentials
+  # in force until something else restarted the pod. kustomize rewrites the
+  # value here (kustomizeconfig.yaml) to the generated Secret's
+  # content-hashed name, ntfy-secrets-<hash>, so any change to the secrets
+  # changes the pod template. Inline values, not values.yaml: values.yaml
+  # goes through a ConfigMap kustomize can't rewrite into. Flux merges these
+  # over valuesFrom. Same pattern as apps/woodpecker.
+  values:
+    podAnnotations:
+      helm-secrets-version: ntfy-secrets
+  chartRef:
+    kind: OCIRepository
+    name: helmforge-ntfy

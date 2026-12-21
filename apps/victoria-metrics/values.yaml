@@ -610,6 +610,22 @@ grafana:
 #           - name: DS_PROMETHEUS
 #             value: VictoriaMetrics
 # <<< uptime-kuma
+# >>> ntfy: ./toggle_blocks.sh --enable ntfy when enabling apps/ntfy
+##       "ntfy App" — ntfy's own dashboard from its repo (examples/
+##       grafana-dashboard): messages published and failed, publish latency,
+##       subscribers, topics, visitors, HTTP requests by status and ntfy
+##       error code, process memory and goroutines — fed by apps/ntfy/vm.yaml.
+##       Its $job variable reads label_values(ntfy_visitors_total, job), so
+##       it finds the scrape without edits. The URL tag matches the image
+##       tag pinned in apps/ntfy/values.yaml; bump it when bumping the app.
+##       Known gap: the e-mail, Firebase, Matrix, and UnifiedPush panels stay
+##       empty, because none of those is set up on this server.
+      ntfy:
+        url: https://raw.githubusercontent.com/binwiederhier/ntfy/v2.38.4/examples/grafana-dashboard/ntfy-grafana.json
+        datasource:
+          - name: DS_PROMETHEUS
+            value: VictoriaMetrics
+# <<< ntfy
   # Memory req=limit, no CPU limit. Doubled to 384Mi after OOMKills
   # (2026-08-25), then OOMKilled again on 2026-08-26 once the kubelet
   # relabelConfigs fix below un-dropped the label-heavy cadvisor series

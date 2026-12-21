@@ -1,0 +1,38 @@
+# ntfy.6j0.org on the public Gateway: phones and scripts have to reach it from
+# outside the network. Everything needs credentials (auth-default-access:
+# deny-all in values.yaml) except /v1/health and reading bored_* topics, which
+# Bored's subscribers do anonymously (see README.md).
+#
+# Not the chart's gateway.enabled route, which has no way to set timeouts.
+# Subscribers hold one HTTP request open for as long as they're subscribed
+# (JSON/SSE/raw streams, and WebSockets, which the Android app uses for
+# instant delivery), and without `timeouts` Envoy resets every response at
+# its 15s default (response flag UT). "0s" disables both limits, the same as
+# the immich, nextcloud-aio, and peertube routes. Idle connections are still
+# closed by the gateway's 300s idleTimeout
+# (apps/eg-custom-resources/clienttrafficpolicy-public.yaml); live streams
+# never hit it, because ntfy sends a keepalive every 45s (keepalive-interval).
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ntfy
+spec:
+  parentRefs:
+    - name: eg-public
+      namespace: envoy-gateway-system
+      # Bind to the wildcard HTTPS listener only (see
+      # apps/eg-custom-resources/httproute-redirect-public.yaml).
+      sectionName: https
+  hostnames:
+    - ntfy.6j0.org
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      timeouts:
+        request: "0s"
+        backendRequest: "0s"
+      backendRefs:
+        - name: ntfy
+          port: 80
