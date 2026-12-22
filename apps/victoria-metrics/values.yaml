@@ -61,12 +61,28 @@ vmsingle:
     # retentionSize equivalent to tune: when the disk does fill, vmsingle
     # switches to read-only instead of crash-looping. No storageClassName, so
     # the cluster's default StorageClass is used.
+    #
+    # 2Gi since 2026-12-21, a stopgap to get vmsingle writing again, not a
+    # final size. At 1Gi, vmsingle fell below its 100MB
+    # -storage.minFreeDiskSpaceBytes floor and went read-only, on and off
+    # from 2026-12-05 and for good from 2026-12-11, so queries came back
+    # empty and the absent()-based alerts (KubeAPIDown and friends) fired as
+    # false alarms. Ingest measured 2026-12-20: about 13k samples/s from
+    # about 310k active series (60% of them the apiserver's), stored at about
+    # 1 byte per sample, so roughly 1.1GB a day. Dropping the unused
+    # apiserver histograms (kubeApiServer below) should bring that to about
+    # 0.7GB a day. The ~0.9GB written before 2026-12-11 stays until it ages
+    # out in early January, so 2Gi leaves about 1.1GB, enough for roughly a
+    # day and a half: re-measure, then size the volume (about 25Gi for 30d)
+    # or shorten retentionPeriod. The operator grows the PVC
+    # in place because the StorageClass allows expansion, and its
+    # node-expand secret lets Longhorn resize the encrypted volume online.
     storage:
       accessModes:
         - ReadWriteOnce
       resources:
         requests:
-          storage: 1Gi
+          storage: 2Gi
     # Memory req=limit, no CPU limit. OOMKilled at 512Mi on 2026-08-26, right
     # after the kubelet relabelConfigs fix below un-dropped the label-heavy
     # cadvisor series — active series jumped for good, so doubled to 1Gi.
