@@ -2,7 +2,7 @@
 
 The metrics half of the VictoriaMetrics observability stack, via the [victoria-metrics-k8s-stack](https://docs.victoriametrics.com/helm/victoria-metrics-k8s-stack/) chart:
 
-- **vmsingle** — the metrics store (single-node, 30d retention, 20Gi PVC). Remote-write endpoint: `http://vmsingle-victoria-metrics.victoria-metrics.svc.cluster.local:8428/api/v1/write`; query UI at `https://vmui.6j0.org` (under `/vmui`).
+- **vmsingle** — the metrics store (single-node, 30d retention, 2Gi PVC). Remote-write endpoint: `http://vmsingle-victoria-metrics.victoria-metrics.svc.cluster.local:8428/api/v1/write`; query UI at `https://vmui.6j0.org` (under `/vmui`).
 - **vmagent** — scrapes the cluster (kubelet, cAdvisor, apiserver, CoreDNS, kube-state-metrics, node-exporter, and anything selected by VM scrape CRs) and remote-writes to vmsingle.
 - **vmalert** — evaluates the chart's default alerting/recording rules (the upstream kube-prometheus rule set, fetched by the chart's sync-job) plus any `VMRule`/`PrometheusRule` objects in the cluster.
 - **Alertmanager** — 1Gi PVC for silences and the notification log; UI at `https://alertmanager.6j0.org`.
