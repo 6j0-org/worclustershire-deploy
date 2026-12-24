@@ -30,6 +30,12 @@ defaultSettings:
   concurrentAutomaticEngineUpgradePerNodeLimit: 1
   # https://longhorn.io/docs/1.10.1/best-practices/#replica-auto-balance
   replicaAutoBalance: least-effort
+  # 30 days, so a node that is down for a while gets its replicas back instead of
+  # having them replaced. To replace a node that is gone for good, delete its
+  # failed replicas. Each volume's staleReplicaTimeout (48 hours in our
+  # StorageClasses) still discards a failed replica sooner. Keep the quotes:
+  # Helm renders a bare 2592000 as "2.592e+06".
+  replicaReplenishmentWaitInterval: "2592000"
   # https://longhorn.io/docs/1.10.1/best-practices/#allow-volumes-creation-with-degraded-availability
   allowVolumeCreationWithDegradedAvailability: false
 
